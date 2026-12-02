@@ -83,8 +83,13 @@ def _log_auth(ip: str, login: str, status: str) -> None:
     ts = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
     line = f"{ts} - Client: {ip} - Login: {login} - Status: {status}\n"
     with _LOG_LOCK:
-        with open(AUTH_LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(line)
+        try:
+            with open(AUTH_LOG_PATH, "a", encoding="utf-8") as f:
+                f.write(line)
+        except OSError:
+            # config/ may be a read-only or non-writable mount (e.g. non-root
+            # container user). Authentication must not fail because of logging.
+            pass
 
 
 def norm_path(path: str) -> str:
@@ -552,6 +557,7 @@ async def api_config():
         "passive": cfg.get("passive") if "passive" in cfg else None,
         "title": cfg.get("title") or "",
         "sessionLifetime": cfg.get("sessionLifetime") or 180,
+        "version": os.environ.get("FFM_VERSION") or "",
     }
 
 

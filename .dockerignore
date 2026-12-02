@@ -1,6 +1,13 @@
 __pycache__
 *.pyc
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.idea
+.vscode
 .git
+config/config.yaml
 .gitignore
 readme.md
 AGENTS.md
