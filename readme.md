@@ -33,7 +33,7 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-uvicorn server.main:app --host 0.0.0.0 --port 8000
+uvicorn server.main:app --host 0.0.0.0 --port 8000 --ws-ping-interval 0 --ws-max-size 20971520
 ```
 
 Open http://localhost:8000, enter your FTP server credentials.
@@ -57,6 +57,7 @@ docker run -d --restart unless-stopped --name ffm -p 8000:8000 -v ./config:/app/
 
 `config/config.yaml` — default FTP host/port/mode and application title setting.
 If the file is missing or the host, port, passive fields are empty — user input is expected.
+When `host` is set, it is enforced server-side: the host and port supplied by the client are ignored.
 
 ### Session lifetime
 
@@ -123,6 +124,7 @@ sessionLifetime: 180 # Cookie lifetime in minutes (default 180 = 3 hours)
 cookieKey: "" # Optional: hex 64 chars AES key for the auth cookie; else env FFM_COOKIE_KEY; if neither set — no persistent session
 auth_logging: fails # Optional: log login attempts into config/auth.log. all = every attempt, fails = failed only (default), none = off
 reverse_proxy: false # Optional: take real client IP from X-Forwarded-For header (leftmost) for the auth log
+allowed_origins: "" # Optional: comma-separated WebSocket Origin allowlist, e.g. "https://ffm.example.com"; empty = no check
 ```
 ## License
 

@@ -33,7 +33,7 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-uvicorn server.main:app --host 0.0.0.0 --port 8000
+uvicorn server.main:app --host 0.0.0.0 --port 8000 --ws-ping-interval 0 --ws-max-size 20971520
 ```
 
 Открыть http://localhost:8000, ввести данные FTP-сервера.
@@ -57,6 +57,7 @@ docker run -d --restart unless-stopped --name ffm -p 8000:8000 -v ./config:/app/
 
 `config/config.yaml` — хост/порт/режим FTP по умолчанию и настройка названия приложения.
 Если файла нет или поля host, port, passive пустые — от пользователя ожидается ввод соотвествующих данных.
+Если `host` задан, он принудительно используется сервером: host и port, присланные клиентом, игнорируются.
 
 ### Время жизни сессии
 
@@ -124,6 +125,7 @@ sessionLifetime: 180 # Срок жизни cookies в минутах (по ум�
 cookieKey: "" # Опционально: hex 64 символа AES-ключ для cookie авторизации; иначе env FFM_COOKIE_KEY; если ни того, ни другого нет — сессия не сохраняется
 auth_logging: fails # Опционально: лог попыток входа в config/auth.log. all = все попытки, fails = только неудачные (по умолчанию), none = выключено
 reverse_proxy: false # Опционально: брать реальный IP клиента из заголовка X-Forwarded-For (левый) для лога входов
+allowed_origins: "" # Опционально: список Origin для WebSocket через запятую, например "https://ffm.example.com"; пусто = без проверки
 ```
 ## Лицензия
 Этот проект распространяется под лицензией MIT. 

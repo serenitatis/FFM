@@ -75,13 +75,23 @@ def _client_ip(ws) -> str:
     return client.host if client else "unknown"
 
 
+def _clean_log_field(value) -> str:
+    """Keep the auth log one line per attempt (fail2ban-safe).
+
+    Newlines and colons are stripped so a crafted login cannot forge a second
+    log entry or inject a fake ``Client: <ip> - ...`` fragment.
+    """
+    safe = str(value or "").replace("\r", " ").replace("\n", " ").replace(":", " ")
+    return safe[:64]
+
+
 def _log_auth(ip: str, login: str, status: str) -> None:
     if _AUTH_LOGGING == "none":
         return
     if _AUTH_LOGGING == "fails" and status != "failed":
         return
     ts = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-    line = f"{ts} - Client: {ip} - Login: {login} - Status: {status}\n"
+    line = f"{ts} - Client: {_clean_log_field(ip)} - Login: {_clean_log_field(login)} - Status: {status}\n"
     with _LOG_LOCK:
         try:
             with open(AUTH_LOG_PATH, "a", encoding="utf-8") as f:
@@ -121,12 +131,21 @@ def get_cookie_key() -> Optional[bytes]:
     return _COOKIE_KEY
 
 
+def _session_lifetime_minutes() -> int:
+    try:
+        return int(load_config().get("sessionLifetime") or 180)
+    except (TypeError, ValueError):
+        return 180
+
+
 def encrypt_auth(params: dict) -> Optional[str]:
     key = get_cookie_key()
     if key is None:
         return None
+    payload = dict(params)
+    payload["iat"] = int(time.time())
     nonce = secrets.token_bytes(12)
-    ct = AESGCM(key).encrypt(nonce, json.dumps(params).encode("utf-8"), None)
+    ct = AESGCM(key).encrypt(nonce, json.dumps(payload).encode("utf-8"), None)
     return "v1:" + base64.urlsafe_b64encode(nonce + ct).decode("ascii")
 
 
@@ -138,9 +157,52 @@ def decrypt_auth(token: str) -> Optional[dict]:
         nonce, ct = blob[:12], blob[12:]
         data = AESGCM(get_cookie_key()).decrypt(nonce, ct, None)
         params = json.loads(data.decode("utf-8"))
-        return params if isinstance(params, dict) else None
+        if not isinstance(params, dict):
+            return None
+        issued = int(params.get("iat") or 0)
+        if time.time() - issued > _session_lifetime_minutes() * 60:
+            return None
+        return params
     except Exception:
         return None
+
+
+def _auth_port(value) -> int:
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise BackendError("Invalid port")
+    if not 0 < port < 65536:
+        raise BackendError("Invalid port")
+    return port
+
+
+def _apply_pinned_host(cfg: dict, params: dict) -> dict:
+    """When config defines host, the client cannot choose another target."""
+    host = cfg.get("host")
+    if not host:
+        return params
+    params = dict(params)
+    params["host"] = str(host)
+    try:
+        params["port"] = int(cfg.get("port") or 21)
+    except (TypeError, ValueError):
+        params["port"] = 21
+    return params
+
+
+def _origin_allowed(ws: WebSocket) -> bool:
+    configured = load_config().get("allowed_origins") or ""
+    allowed = {o.strip().rstrip("/") for o in str(configured).split(",") if o.strip()}
+    if not allowed:
+        return True
+    origin = ws.headers.get("origin")
+    # Browsers always send Origin; non-browser clients (curl, scripts) are not
+    # affected by cross-site WebSocket hijacking, so a missing header is allowed.
+    if not origin:
+        return True
+    return origin.rstrip("/") in allowed
+
 
 
 async def handle_msg(ws: WebSocket, data: dict, sess: dict):
@@ -197,14 +259,29 @@ async def handle_msg(ws: WebSocket, data: dict, sess: dict):
             ip = _client_ip(ws)
             cfg = load_config()
             backend_type = cfg.get("backend", "ftp")
-            if token:
-                auth_params = decrypt_auth(token)
-                if not auth_params:
-                    await ws.send_json({"type": "auth_error", "msg": "Session expired. Please log in again."})
-                    return
-                backend_type = auth_params.get("backend", backend_type)
-                params = auth_params
             try:
+                if token:
+                    auth_params = decrypt_auth(token)
+                    if not auth_params:
+                        _log_auth(ip, "", "failed")
+                        await ws.send_json({"type": "auth_error", "msg": "Session expired. Please log in again."})
+                        return
+                    backend_type = auth_params.get("backend", backend_type)
+                    params = auth_params
+                elif not isinstance(params, dict):
+                    params = {}
+                params = _apply_pinned_host(cfg, params)
+                params["port"] = _auth_port(params.get("port", 21))
+
+                # Never leave a previous FTP control connection open.
+                old = sess.get("backend")
+                if old is not None:
+                    sess["backend"] = None
+                    try:
+                        await old.disconnect()
+                    except Exception:
+                        pass
+
                 be = await BackendFactory.create(backend_type, params)
                 sess["backend"] = be
                 auth_params = {k: params[k] for k in ("host", "port", "user", "pass", "passive") if k in params}
@@ -220,9 +297,14 @@ async def handle_msg(ws: WebSocket, data: dict, sess: dict):
                 if explicit:
                     _log_auth(ip, login, "success")
             except (BackendError, Exception) as e:
-                await ws.send_json({"type": "auth_error", "msg": str(e)})
+                # Details go to the server console only; the client gets a
+                # generic message so internal hosts/ports are not disclosed.
+                print(f"auth failed from {_clean_log_field(ip)}: {e}", flush=True)
                 if explicit:
+                    # Transient backend failures during token re-auth are not
+                    # logged, so a dead FTP server cannot trip fail2ban.
                     _log_auth(ip, login, "failed")
+                await ws.send_json({"type": "auth_error", "msg": "Authentication failed"})
             return
 
         if be is None:
@@ -460,8 +542,10 @@ async def handle_msg(ws: WebSocket, data: dict, sess: dict):
 
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
+    if not _origin_allowed(ws):
+        await ws.close(code=1008)
+        return
     await ws.accept()
-    ws.max_size = 2_147_483_648
     sid = str(uuid.uuid4())
     sess: dict = {"backend": None, "lock": asyncio.Lock(), "upload_buf": None, "upload_path": None, "sid": sid, "cancelled": False, "gen": 0, "write_task": None, "bg_task": None}
     sessions[sid] = sess

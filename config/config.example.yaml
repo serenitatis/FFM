@@ -6,6 +6,7 @@
 # backend: ftp
 
 # FTP server (leave empty to show login fields).
+# When host is set, the server enforces it: host/port supplied by the client are ignored.
 # host: ""
 # port: 21
 # passive: true
@@ -28,3 +29,9 @@
 
 # Trust X-Forwarded-For header (leftmost IP) from a reverse proxy as real client IP in the auth log.
 # reverse_proxy: false
+
+# Comma-separated list of allowed WebSocket Origin values (scheme://host[:port]).
+# Empty/unset — no Origin check. The login form is only shown after a same-page reload,
+# so add every hostname the app is served from, e.g. "https://ffm.example.com".
+# Requests without an Origin header (curl, scripts) are allowed.
+# allowed_origins: ""

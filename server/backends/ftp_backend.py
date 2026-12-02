@@ -147,6 +147,12 @@ class FTPBackend(FileBackend):
             ftp.set_pasv(params.get("passive", True))
             await asyncio.to_thread(ftp.sendcmd, "TYPE I")
         except Exception as e:
+            # Do not leak a half-open control connection on failed auth.
+            self._teardown_ftp(ftp)
+            try:
+                await asyncio.to_thread(ftp.close)
+            except Exception:
+                pass
             raise BackendError(str(e)) from e
         self._ftp = ftp
         return await self.getcwd()
