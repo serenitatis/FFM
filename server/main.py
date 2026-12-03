@@ -631,6 +631,8 @@ async def manifest():
     title = load_config().get("title")
     if title:
         data["name"] = str(title)
+        # Android launchers show short_name, desktop install dialogs show name.
+        data["short_name"] = str(title)
     return no_cache(JSONResponse(data, media_type="application/manifest+json"))
 
 

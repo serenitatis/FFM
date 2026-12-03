@@ -68,8 +68,12 @@ Requirements and limits:
 - Only the shell is cached: WebSocket traffic, `/api/*` and downloads are never cached.
   Updates are picked up automatically on the next visit (network-first for HTML/JS/CSS).
 
-Files: `static/manifest.webmanifest` (base manifest, name is overridden by the `title` config),
-`static/sw.js`, icons in `static/assets/icons/`.
+Files: `static/manifest.webmanifest` (base manifest; when `title` is set it overrides both `name`
+and `short_name`, so desktop and Android show the same name), `static/sw.js`, icons in
+`static/assets/icons/`.
+
+Note: install metadata is cached by the browser/launcher. An already installed shortcut keeps its
+old name — remove and install the app again after changing `title`.
 
 ## Configuration
 

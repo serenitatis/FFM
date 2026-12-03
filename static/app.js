@@ -1341,6 +1341,12 @@ async function loadConfig() {
     }
     document.title = cfg.title || 'FFM - Fast File Manager';
     $('auth-title').textContent = cfg.title || 'FFM - Fast File Manager';
+    if (cfg.title) {
+      const appName = document.querySelector('meta[name="application-name"]');
+      const appleName = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (appName) appName.content = cfg.title;
+      if (appleName) appleName.content = cfg.title;
+    }
   } catch (_) {
     // no config — keep fields visible
   }
