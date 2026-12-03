@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>FFM - Fast File Manager</title>
 <link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e3a8a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FFM">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="assets/inter/Inter.css">
 <script src="assets/tailwindui/tailwind.min.js"></script>
@@ -23,6 +31,10 @@ tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['Inter','Aria
     <img src="/logo.png" class="h-20" alt="">
     <i class="fas fa-spinner text-2xl text-blue-500 dark:text-blue-400 animate-spin"></i>
   </div>
+</div>
+
+<div id="offline-banner" class="hidden fixed top-0 left-0 right-0 z-40 bg-amber-500 text-white text-xs font-medium text-center py-1.5 shadow">
+  <i class="fas fa-wifi mr-1.5"></i><span data-i18n="offline" data-i18n-title="offline_hint">No network connection</span>
 </div>
 
 <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center auth-gradient hidden">
@@ -178,7 +190,7 @@ tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['Inter','Aria
 
 <ul id="ctx-menu" class="ctx-menu hidden fixed bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl py-1.5 min-w-[195px] z-50 transition-colors"></ul>
 
-<script src="lang.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="lang.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

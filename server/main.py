@@ -620,6 +620,28 @@ async def logo():
     return no_cache(FileResponse(os.path.join(ROOT, "static", "logo.png")))
 
 
+@app.get("/manifest.webmanifest")
+async def manifest():
+    path = os.path.join(ROOT, "static", "manifest.webmanifest")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {"name": "FFM", "short_name": "FFM", "start_url": "/", "scope": "/", "display": "standalone"}
+    title = load_config().get("title")
+    if title:
+        data["name"] = str(title)
+    return no_cache(JSONResponse(data, media_type="application/manifest+json"))
+
+
+@app.get("/sw.js")
+async def service_worker():
+    resp = no_cache(FileResponse(os.path.join(ROOT, "static", "sw.js"), media_type="text/javascript"))
+    # Let the worker control the whole origin even if the script is served from a subpath later.
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
 @app.get("/i18n/{name}")
 async def i18n_file(name: str):
     if ".." in name or "/" in name or "\\" in name or ":" in name:

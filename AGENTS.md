@@ -8,7 +8,7 @@ pip install -r requirements.txt
 uvicorn server.main:app --host 0.0.0.0 --port 8000 --ws-ping-interval 0 --ws-max-size 20971520
 # or: server.bat / server.sh
 ```
-Validate: `python -c "import py_compile; py_compile.compile('server/main.py', doraise=True); py_compile.compile('server/backends/base.py', doraise=True); py_compile.compile('server/backends/ftp_backend.py', doraise=True)" && node -e "new Function(require('fs').readFileSync('static/lang.js','utf8')); new Function(require('fs').readFileSync('static/app.js','utf8'))"`
+Validate: `python -c "import py_compile; py_compile.compile('server/main.py', doraise=True); py_compile.compile('server/backends/base.py', doraise=True); py_compile.compile('server/backends/ftp_backend.py', doraise=True)" && node -e "new Function(require('fs').readFileSync('static/lang.js','utf8')); new Function(require('fs').readFileSync('static/app.js','utf8')); new Function(require('fs').readFileSync('static/sw.js','utf8'))"`
 No test/lint/typecheck — validate only.
 
 ## Critical: `--ws-ping-interval 0`
@@ -83,7 +83,8 @@ Auth log: `_log_auth()` appends to `config/auth.log` (auto-created; gitignored v
 - **Token read on `ws.onopen` / form submit** from `lastAuth`; never read form inputs there — after F5 they're empty and would overwrite valid cookie with `""` (causes "login form appears on reload" bug).
 - **Sidebar tree** (`#folder-sidebar`): lazy-load via `list_items`, `folderTree = Map<path, {loaded,loading,expanded,items}>`. Root = `basePath` (cwd from `auth_ok`), NOT `/`. Click folder = navigate + expand; chevron = toggle. Files render as leaf rows. Context menu on sidebar items uses `ctxBasePath` (parent dir); select/select_all hidden. Width persisted via `sidebarWidth` cookie, drag handle `#sidebar-resizer` (desktop only). Home (breadcrumb) icon → `navigate('/')` + `collapseFolderTree()`. Top-level placeholder `#empty-root` ("Choose folder") shows when `currentPath === basePath`; `navigateUp` boundary is `basePath`.
 - **Splash screen**: `#splash` (logo + spinner) shown on load until `ws.onopen`; prevents login-form flash. `auth-overlay` starts `hidden`.
-- **Cache-busting**: `app.js?v=9`, `lang.js?v=9` hardcoded in `index.html`.
+- **Cache-busting**: `app.js?v=10`, `lang.js?v=10` hardcoded in `index.html`.
+- **PWA**: SW registered on `load` from `/sw.js`; `#offline-banner` toggled by `updateOfflineState()` on `online`/`offline` (offline: splash/main/auth-overlay hidden, reconnects on `online`). `ws.onclose` shows `connection_lost` only when `navigator.onLine`; reconnect timer = 2s online only. `connect()` is idempotent (skips while CONNECTING/OPEN).
 - **Checksum in properties modal**: MD5 row always shown for files (`renderChecksumRow`); uncomputed → `fa-sync-alt` button, pending → spinner, done → hash + copy icon. Results cached in `checksumCache = Map<path, {algo,hash}|{pending}>` (survives modal close, session-lived). Clicks delegated on `#props-body` (`closest('#props-checksum-btn' / '#props-checksum' / '#props-checksum-icon')`) — the row is replaced via `outerHTML` on `checksum_ok`, so per-element listeners would be lost.
 - `esc()` function for HTML-escaping user-controlled data in `innerHTML`.
 
@@ -94,3 +95,4 @@ Auth log: `_log_auth()` appends to `config/auth.log` (auto-created; gitignored v
 - i18n: add JSON to `static/i18n/` + restart. `__(key, arg0...)` replaces `{0}`, `{1}`. HTML attrs: `data-i18n`, `data-i18n-placeholder`, `data-i18n-title`. Missing key → English.
 - Docker: `docker compose up -d`. Config volume-mounted; edits picked up on page reload.
 - All static routes: `Cache-Control: no-cache`.
+- **PWA**: `/manifest.webmanifest` (static base + `title` from config, `application/manifest+json`), `/sw.js` (`text/javascript`, `Service-Worker-Allowed: /`). Icons `static/assets/icons/` served by the `/assets` mount. SW (`static/sw.js`): precaches shell, network-first for everything except `/assets/icons/*` and `/assets/fontawesome/webfonts/*` (cache-first); `/ws` and `/api/*` never intercepted. Shell only — no FTP data cached. Needs HTTPS/localhost.

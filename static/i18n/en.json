@@ -29,6 +29,8 @@
   "delete_confirm": "Delete {0} item(s)?",
   "new_folder_name": "New folder name:",
   "connection_lost": "Connection lost — reconnecting…",
+  "offline": "No network connection",
+  "offline_hint": "FFM will reconnect automatically when the network is back",
   "folder": "Folder",
   "file": "File",
   "name_label": "Name:",

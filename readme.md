@@ -14,6 +14,7 @@ A web file manager that is essentially a wrapper over FTP. The idea is that a us
 - Cookies — authorization, sorting, theme persist across F5 and browser restarts
 - Configurable session lifetime
 - Mobile device support
+- Installable as a PWA (app shell cached for offline launch)
 - Standalone or Docker deployment
 - Reverse-proxy support
 
@@ -52,6 +53,23 @@ The `config/config.yaml` configuration is mounted as a volume — edits on the h
 docker build -t ffm .
 docker run -d --restart unless-stopped --name ffm -p 8000:8000 -v ./config:/app/config ffm
 ```
+
+## PWA
+
+FFM is installable: the browser offers "Install app"/"Add to Home Screen", and the interface opens
+as a standalone window. A service worker (`/sw.js`) caches the app shell, so the UI opens even
+without a network; FTP operations still require a reachable FTP server.
+
+Requirements and limits:
+
+- The service worker only registers over **HTTPS** (or `http://localhost`). On plain HTTP the app
+  works as before, just without offline caching and install prompt.
+- The app must be served from the site root (`/`), because the worker scope is `/`.
+- Only the shell is cached: WebSocket traffic, `/api/*` and downloads are never cached.
+  Updates are picked up automatically on the next visit (network-first for HTML/JS/CSS).
+
+Files: `static/manifest.webmanifest` (base manifest, name is overridden by the `title` config),
+`static/sw.js`, icons in `static/assets/icons/`.
 
 ## Configuration
 

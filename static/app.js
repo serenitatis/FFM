@@ -18,11 +18,15 @@ const $ = id => document.getElementById(id);
 function esc(s) { return String(s).replace(/[&<>"']/g, function(m) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]; }); }
 
 /* ───── WebSocket ───── */
+let reconnectTimer = null;
+
 function connect() {
+  if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${proto}//${location.host}/ws`);
 
   ws.onopen = () => {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     $('splash').classList.add('hidden');
     const token = getCookie('ffm_auth');
     const saved = getCookie('authHost');
@@ -47,18 +51,35 @@ function connect() {
   ws.onclose = () => {
     $('splash').classList.add('hidden');
     $('main').classList.add('hidden');
-    $('auth-overlay').classList.remove('hidden');
-    $('auth-error').textContent = __('connection_lost');
-    $('auth-error').classList.remove('hidden');
+    if (navigator.onLine) {
+      $('auth-overlay').classList.remove('hidden');
+      $('auth-error').textContent = __('connection_lost');
+      $('auth-error').classList.remove('hidden');
+    }
     for (const [p, e] of checksumCache) {
       if (e && e.pending) checksumCache.set(p, {});
     }
     if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
-    setTimeout(connect, 2000);
+    if (navigator.onLine) reconnectTimer = setTimeout(connect, 2000);
   };
 
   ws.onmessage = e => handleMsg(JSON.parse(e.data));
   ws.onerror = () => {};
+}
+
+/* ───── offline / PWA ───── */
+function updateOfflineState() {
+  const off = !navigator.onLine;
+  const banner = $('offline-banner');
+  if (banner) banner.classList.toggle('hidden', !off);
+  if (off) {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    $('splash').classList.add('hidden');
+    $('main').classList.add('hidden');
+    $('auth-overlay').classList.add('hidden');
+  } else if (!ws || ws.readyState === WebSocket.CLOSED) {
+    connect();
+  }
 }
 
 function send(action, params) {
@@ -1336,6 +1357,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   await initLanguage();
   loadConfig();
   connect();
+
+  window.addEventListener('online', updateOfflineState);
+  window.addEventListener('offline', updateOfflineState);
+  updateOfflineState();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 
   /* sort clicks */
   document.querySelectorAll('.sort-col').forEach(th => {
